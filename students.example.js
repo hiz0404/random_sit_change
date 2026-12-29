@@ -29,6 +29,8 @@ window.CLASS_DATA = {
     ],
     president: '1번',
     vicePresident: '2번',
+    // 앞 두 줄(전자칠판과 가까운 두 줄)에만 배정할 번호
+    frontNumbers: [1, 4, 10, 14, 20],
     // 대각선 포함 붙어 앉지 않게 할 두 사람씩 적는다. 예: [['이름1', '이름2']]  비워 두면 제약 없음
     separatedPairs: [],
     // 안내 문구에 들어갈 연락처

@@ -73,7 +73,8 @@
             border-radius: 10px;
         }
 
-        .controls #excludedInput {
+        .controls #excludedInput,
+        .controls #frontInput {
             width: 150px;
         }
 
@@ -250,6 +251,18 @@
 
         .seat.seat-female {
             background: rgba(255, 240, 246, 0.94);
+        }
+
+        .front-badge {
+            position: absolute;
+            bottom: 4px;
+            right: 6px;
+            font-size: 0.6rem;
+            padding: 1px 5px;
+            border-radius: 8px;
+            background: rgba(118, 75, 162, 0.14);
+            color: #6b469c;
+            font-weight: 700;
         }
 
         .gender-panel {
@@ -459,6 +472,10 @@
                 font-size: calc(var(--desk-h) * 0.13);
             }
 
+            .front-badge {
+                display: none;
+            }
+
             .blackboard {
                 margin-bottom: 0;
                 padding: 3mm;
@@ -537,6 +554,7 @@
         <div class="controls" id="setupControls">
             <label>학생 수(끝 번호)<input type="number" id="countInput" min="1" max="50"></label>
             <label>빠진 번호<input type="text" id="excludedInput" placeholder="예: 15, 20" autocomplete="off"></label>
+            <label>앞 두 줄 배정<input type="text" id="frontInput" placeholder="예: 1, 4, 10" autocomplete="off"></label>
             <label>행(세로 줄 수)<input type="number" id="rowsInput" min="1" max="10"></label>
             <label>열(가로 칸 수)<input type="number" id="colsInput" min="1" max="10"></label>
             <button id="doneBtn">배치 완료</button>
@@ -580,9 +598,11 @@
     <script>
         // 명단과 배치 규칙은 students.js에서 불러온다. 파일이 없으면 가짜 이름으로 표시한다.
         const DEFAULT_GENDERS = Array.from({ length: 25 }, (_, i) => (i < 13 ? '남' : '여'));
+        const DEFAULT_FRONT_NUMBERS = [1, 4, 10, 14, 20];
         const classData = window.CLASS_DATA || {
             students: Array.from({ length: 25 }, (_, i) => `${i + 1}번`),
             genders: DEFAULT_GENDERS,
+            frontNumbers: DEFAULT_FRONT_NUMBERS,
             separatedPairs: [],
             contact: '담임 선생님'
         };
@@ -674,6 +694,7 @@
         const doneBtn = document.getElementById('doneBtn');
         const countInput = document.getElementById('countInput');
         const excludedInput = document.getElementById('excludedInput');
+        const frontInput = document.getElementById('frontInput');
         const rowsInput = document.getElementById('rowsInput');
         const colsInput = document.getElementById('colsInput');
         const setupMessage = document.getElementById('setupMessage');
@@ -706,6 +727,7 @@
         // 지난번에 정한 배치를 불러온다. 없으면 기본 교실 배치(5행 5열, 25석)
         function loadLayout() {
             const defaultCount = Math.min(classData.students.length, 25);
+            const defaultFront = Array.isArray(classData.frontNumbers) ? [...classData.frontNumbers] : [...DEFAULT_FRONT_NUMBERS];
             try {
                 const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY));
                 if (saved && Array.isArray(saved.unused)) {
@@ -714,12 +736,13 @@
                         cols: clampSize(saved.cols, 5),
                         count: clampSize(saved.count, defaultCount, MAX_STUDENTS),
                         excluded: Array.isArray(saved.excluded) ? saved.excluded : [],
+                        frontNumbers: Array.isArray(saved.frontNumbers) ? saved.frontNumbers : defaultFront,
                         unused: new Set(saved.unused),
                         genders: saved.genders && typeof saved.genders === 'object' ? saved.genders : {}
                     };
                 }
             } catch (e) { /* 저장된 값을 읽을 수 없으면 기본 배치를 쓴다 */ }
-            return { rows: 5, cols: 5, count: defaultCount, excluded: [], unused: new Set(), genders: {} };
+            return { rows: 5, cols: 5, count: defaultCount, excluded: [], frontNumbers: defaultFront, unused: new Set(), genders: {} };
         }
 
         function saveLayout() {
@@ -788,15 +811,24 @@
             updateSetupMessage();
         }
 
+        function isFrontRow(row) {
+            return row >= Math.max(0, layout.rows - 2);
+        }
+
         function updateSetupMessage() {
             const seats = seatElements.length;
             const lacking = students.length - seats;
+            const frontSeats = seatPositions.filter(pos => isFrontRow(pos.row)).length;
+            const activeFrontStudents = students.filter(n => layout.frontNumbers.includes(n)).length;
+            const frontLacking = activeFrontStudents - frontSeats;
+
             let text = `필요 없는 책상을 누르면 ✕ 표시가 됩니다. (사용할 책상 ${seats}개 / 학생 ${students.length}명)`;
             if (!students.length) text += ' 배정할 학생이 없습니다.';
             if (lacking > 0) text += ` 책상이 ${lacking}개 부족합니다.`;
             else if (lacking < 0) text += ` 남는 책상 ${-lacking}개는 빈자리가 됩니다.`;
+            if (frontLacking > 0) text += ` 앞 두 줄 책상이 ${frontLacking}개 부족합니다.`;
             setupMessage.textContent = text;
-            const invalid = lacking > 0 || !students.length;
+            const invalid = lacking > 0 || frontLacking > 0 || !students.length;
             setupMessage.classList.toggle('error', invalid);
             doneBtn.disabled = invalid;
         }
@@ -832,6 +864,10 @@
                 html += '<span class="role-badge role-president">회장</span>';
             } else if (studentNumber === VICE_PRESIDENT) {
                 html += '<span class="role-badge role-vice-president">부회장</span>';
+            }
+
+            if (layout.frontNumbers.includes(studentNumber)) {
+                html += '<span class="front-badge">앞줄</span>';
             }
 
             return html;
@@ -877,12 +913,40 @@
 
         // 제약 조건을 만족하는 자리 배치 생성 (찾지 못하면 null)
         function generateSeats() {
-            // 책상이 남으면 빈자리(null)까지 함께 섞는다
-            const occupants = [...students, ...Array(seatElements.length - students.length).fill(null)];
+            const frontSeatIndices = [];
+            const otherSeatIndices = [];
+            seatPositions.forEach((pos, idx) => {
+                if (isFrontRow(pos.row)) frontSeatIndices.push(idx);
+                else otherSeatIndices.push(idx);
+            });
+
+            const frontStudents = students.filter(n => layout.frontNumbers.includes(n));
+            const otherStudents = students.filter(n => !layout.frontNumbers.includes(n));
+            if (frontStudents.length > frontSeatIndices.length) return null;
+
+            const emptyCount = seatElements.length - students.length;
+            const restOccupants = [...otherStudents, ...Array(emptyCount).fill(null)];
+
             const maxAttempts = 2000;
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
-                const shuffled = shuffleArray(occupants);
-                if (isValidArrangement(shuffled)) return shuffled;
+                const arrangement = Array(seatElements.length).fill(null);
+                const shuffledFrontSeats = shuffleArray(frontSeatIndices);
+                const shuffledFrontStudents = shuffleArray(frontStudents);
+
+                shuffledFrontStudents.forEach((studentNumber, i) => {
+                    arrangement[shuffledFrontSeats[i]] = studentNumber;
+                });
+
+                const remainingSeats = [
+                    ...shuffledFrontSeats.slice(frontStudents.length),
+                    ...otherSeatIndices
+                ];
+                const shuffledRestOccupants = shuffleArray(restOccupants);
+                remainingSeats.forEach((seatIdx, i) => {
+                    arrangement[seatIdx] = shuffledRestOccupants[i];
+                });
+
+                if (isValidArrangement(arrangement)) return arrangement;
             }
             return null;
         }
@@ -907,6 +971,17 @@
         excludedInput.addEventListener('change', () => {
             layout.excluded = layout.excluded.filter(n => n <= layout.count);
             excludedInput.value = layout.excluded.join(', ');
+        });
+
+        frontInput.value = layout.frontNumbers.join(', ');
+        frontInput.addEventListener('input', () => {
+            layout.frontNumbers = parseNumbers(frontInput.value);
+            render();
+        });
+        frontInput.addEventListener('change', () => {
+            layout.frontNumbers = layout.frontNumbers.filter(n => n <= layout.count);
+            frontInput.value = layout.frontNumbers.join(', ');
+            render();
         });
 
         rowsInput.value = layout.rows;
