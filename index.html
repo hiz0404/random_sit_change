@@ -223,6 +223,114 @@
             color: #2d3436;
         }
 
+        .gender-badge {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .gender-male {
+            background: #dceeff;
+            color: #1e6091;
+        }
+
+        .gender-female {
+            background: #ffe0ec;
+            color: #b53463;
+        }
+
+        .seat.seat-male {
+            background: rgba(235, 246, 255, 0.94);
+        }
+
+        .seat.seat-female {
+            background: rgba(255, 240, 246, 0.94);
+        }
+
+        .gender-panel {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.65);
+            border: 1px solid rgba(184, 165, 214, 0.6);
+            border-radius: 14px;
+            padding: 12px 16px;
+        }
+
+        .gender-panel summary {
+            cursor: pointer;
+            font-weight: 700;
+            color: #2c3e50;
+            user-select: none;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .gender-panel summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .gender-panel-hint {
+            font-size: 0.82rem;
+            font-weight: 400;
+            color: #5c6678;
+        }
+
+        .gender-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .gender-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid #d5cce6;
+            background: #ffffff;
+            color: #2c3e50;
+            font-size: 0.85rem;
+            font-weight: 700;
+            box-shadow: none;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .gender-item:hover {
+            transform: none;
+            box-shadow: none;
+            border-color: #764ba2;
+        }
+
+        .gender-item.is-male {
+            background: #eaf5ff;
+            border-color: #9bc8f0;
+            color: #1e6091;
+        }
+
+        .gender-item.is-female {
+            background: #fff0f6;
+            border-color: #f3b3cc;
+            color: #b53463;
+        }
+
+        .gender-chip {
+            font-size: 0.75rem;
+            padding: 1px 6px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.06);
+        }
+
         @media (max-width: 768px) {
             .grid {
                 gap: 8px;
@@ -239,6 +347,13 @@
                 padding: 2px 4px;
                 top: 4px;
                 right: 4px;
+            }
+
+            .gender-badge {
+                font-size: 0.5rem;
+                padding: 1px 4px;
+                top: 4px;
+                left: 4px;
             }
 
             h1 {
@@ -337,6 +452,13 @@
                 font-size: calc(var(--desk-h) * 0.13);
             }
 
+            .gender-badge {
+                top: calc(var(--desk-h) * 0.06);
+                left: calc(var(--desk-h) * 0.06);
+                padding: calc(var(--desk-h) * 0.02) calc(var(--desk-h) * 0.06);
+                font-size: calc(var(--desk-h) * 0.13);
+            }
+
             .blackboard {
                 margin-bottom: 0;
                 padding: 3mm;
@@ -377,13 +499,27 @@
             }
 
             .roster tbody th {
-                width: 28%;
+                width: 22%;
                 border-right: 1px solid #a9b4cc;
                 color: #764ba2;
             }
 
             .roster tbody td {
                 font-weight: 700;
+            }
+
+            .roster tbody td.roster-gender {
+                width: 24%;
+                border-left: 1px solid #a9b4cc;
+                font-size: 0.9em;
+            }
+
+            .roster tbody td.roster-gender.male {
+                color: #1e6091;
+            }
+
+            .roster tbody td.roster-gender.female {
+                color: #b53463;
             }
 
             .roster tbody tr + tr > * {
@@ -405,6 +541,13 @@
             <label>열(가로 칸 수)<input type="number" id="colsInput" min="1" max="10"></label>
             <button id="doneBtn">배치 완료</button>
             <div class="setup-message" id="setupMessage" aria-live="polite"></div>
+            <details class="gender-panel" id="genderPanel">
+                <summary>
+                    <span>번호별 성별 설정</span>
+                    <span class="gender-panel-hint">번호를 클릭해 남 / 여 / 미지정 변경</span>
+                </summary>
+                <div class="gender-list" id="genderList"></div>
+            </details>
         </div>
 
         <div class="controls" id="shuffleControls" hidden>
@@ -427,8 +570,8 @@
 
     <aside class="roster" id="roster">
         <table>
-            <colgroup><col style="width: 28%"><col></colgroup>
-            <thead><tr><th colspan="2">명렬표</th></tr></thead>
+            <colgroup><col style="width: 22%"><col><col style="width: 24%"></colgroup>
+            <thead><tr><th colspan="3">명렬표</th></tr></thead>
             <tbody id="rosterBody"></tbody>
         </table>
     </aside>
@@ -436,18 +579,29 @@
     <script src="students.js"></script>
     <script>
         // 명단과 배치 규칙은 students.js에서 불러온다. 파일이 없으면 가짜 이름으로 표시한다.
+        const DEFAULT_GENDERS = Array.from({ length: 25 }, (_, i) => (i < 13 ? '남' : '여'));
         const classData = window.CLASS_DATA || {
-            students: Array.from({ length: 28 }, (_, i) => `${i + 1}번`),
+            students: Array.from({ length: 25 }, (_, i) => `${i + 1}번`),
+            genders: DEFAULT_GENDERS,
             separatedPairs: [],
             contact: '담임 선생님'
         };
         // 자리를 배정할 학생의 번호. 1번부터 끝 번호까지에서 빠진 번호를 뺀다.
         let students = [];
 
+        function genderOf(number) {
+            if (layout && layout.genders && Object.prototype.hasOwnProperty.call(layout.genders, number)) {
+                return layout.genders[number];
+            }
+            const fromData = Array.isArray(classData.genders) ? classData.genders[number - 1] : '';
+            return fromData === '남' || fromData === '여' ? fromData : '';
+        }
+
         function updateStudents() {
             students = Array.from({ length: layout.count }, (_, i) => i + 1)
                 .filter(number => !layout.excluded.includes(number));
             renderRoster();
+            renderGenderList();
         }
 
         // 번호로 이름을 찾는다. 명단보다 큰 번호는 '29번'처럼 표시한다.
@@ -480,6 +634,36 @@
                 number.textContent = studentNumber;
                 row.appendChild(number);
                 row.insertCell().textContent = names[studentNumber - 1] || '';
+                const genderCell = row.insertCell();
+                const gender = genderOf(studentNumber);
+                genderCell.textContent = gender || '-';
+                genderCell.className = 'roster-gender' + (gender === '남' ? ' male' : gender === '여' ? ' female' : '');
+            });
+        }
+
+        function cycleGender(studentNumber) {
+            const current = genderOf(studentNumber);
+            const next = current === '남' ? '여' : current === '여' ? '' : '남';
+            layout.genders[studentNumber] = next;
+            saveLayout();
+            renderRoster();
+            renderGenderList();
+            updateGrid(students);
+        }
+
+        function renderGenderList() {
+            const listEl = document.getElementById('genderList');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+            students.forEach(studentNumber => {
+                const gender = genderOf(studentNumber);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'gender-item' + (gender === '남' ? ' is-male' : gender === '여' ? ' is-female' : '');
+                btn.innerHTML = `<span>${studentNumber}번</span><span class="gender-chip">${gender || '-'}</span>`;
+                btn.setAttribute('aria-label', `${studentNumber}번 성별: ${gender || '미지정'}`);
+                btn.addEventListener('click', () => cycleGender(studentNumber));
+                listEl.appendChild(btn);
             });
         }
 
@@ -519,29 +703,32 @@
             return [...numbers].sort((a, b) => a - b);
         }
 
-        // 지난번에 정한 배치를 불러온다. 없으면 기본 교실 배치(5행 6열, 왼쪽 위 2칸 제외)
+        // 지난번에 정한 배치를 불러온다. 없으면 기본 교실 배치(5행 5열, 25석)
         function loadLayout() {
+            const defaultCount = Math.min(classData.students.length, 25);
             try {
                 const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY));
                 if (saved && Array.isArray(saved.unused)) {
                     return {
                         rows: clampSize(saved.rows, 5),
-                        cols: clampSize(saved.cols, 6),
-                        count: clampSize(saved.count, classData.students.length, MAX_STUDENTS),
+                        cols: clampSize(saved.cols, 5),
+                        count: clampSize(saved.count, defaultCount, MAX_STUDENTS),
                         excluded: Array.isArray(saved.excluded) ? saved.excluded : [],
-                        unused: new Set(saved.unused)
+                        unused: new Set(saved.unused),
+                        genders: saved.genders && typeof saved.genders === 'object' ? saved.genders : {}
                     };
                 }
             } catch (e) { /* 저장된 값을 읽을 수 없으면 기본 배치를 쓴다 */ }
-            return { rows: 5, cols: 6, count: classData.students.length, excluded: [], unused: new Set(['0,0', '0,1']) };
+            return { rows: 5, cols: 5, count: defaultCount, excluded: [], unused: new Set(), genders: {} };
         }
 
         function saveLayout() {
+            const defaultCount = Math.min(classData.students.length, 25);
             try {
                 localStorage.setItem(LAYOUT_KEY, JSON.stringify({
                     ...layout,
                     // 명단 인원과 같으면 저장하지 않아, 나중에 명단을 고쳐도 그 인원을 따른다
-                    count: layout.count === classData.students.length ? undefined : layout.count,
+                    count: layout.count === defaultCount ? undefined : layout.count,
                     unused: [...layout.unused]
                 }));
             } catch (e) { /* 저장하지 못해도 이번 사용에는 지장이 없다 */ }
@@ -624,13 +811,22 @@
         const PRESIDENT = numberOf(classData.president);
         const VICE_PRESIDENT = numberOf(classData.vicePresident);
 
-        // 좌석 한 칸의 내용(이름 + 회장/부회장 배지)
+        // 좌석 한 칸의 내용(이름 + 성별 배지 + 회장/부회장 배지)
         function seatHTML(studentNumber) {
             if (!studentNumber) return ''; // 빈자리
 
             // showNumbers가 켜져 있으면 이름 대신 번호로 표시한다
             const label = classData.showNumbers ? `${studentNumber}번` : nameOf(studentNumber);
-            let html = `<span>${label}</span>`;
+            const gender = genderOf(studentNumber);
+            let html = '';
+
+            if (gender === '남') {
+                html += '<span class="gender-badge gender-male">남</span>';
+            } else if (gender === '여') {
+                html += '<span class="gender-badge gender-female">여</span>';
+            }
+
+            html += `<span>${label}</span>`;
 
             if (studentNumber === PRESIDENT) {
                 html += '<span class="role-badge role-president">회장</span>';
@@ -641,9 +837,17 @@
             return html;
         }
 
+        function applySeatStyle(seatDiv, studentNumber) {
+            const gender = studentNumber ? genderOf(studentNumber) : '';
+            seatDiv.classList.toggle('seat-male', gender === '남');
+            seatDiv.classList.toggle('seat-female', gender === '여');
+        }
+
         function updateGrid(currentSeats) {
             seatElements.forEach((seatDiv, index) => {
-                seatDiv.innerHTML = seatHTML(currentSeats[index]);
+                const studentNumber = currentSeats[index];
+                seatDiv.innerHTML = seatHTML(studentNumber);
+                applySeatStyle(seatDiv, studentNumber);
             });
         }
 
@@ -760,8 +964,10 @@
                 shuffledRevealIndices.forEach((seatIndex, step) => {
                     setTimeout(() => {
                         const seat = seatElements[seatIndex];
+                        const studentNumber = shuffled[seatIndex];
 
-                        seat.innerHTML = seatHTML(shuffled[seatIndex]);
+                        seat.innerHTML = seatHTML(studentNumber);
+                        applySeatStyle(seat, studentNumber);
                         seat.classList.remove('flipping');
 
                         // Re-enable button when the last seat flips in
